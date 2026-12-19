@@ -3,17 +3,13 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://nhatrothanhtam.netlify.app/</loc>
-    <lastmod>2026-11-15</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://nhatrothanhtam.netlify.app/og-image.png</image:loc>
-      <image:title>Nhà Trọ Thanh Tâm - Cho Thuê Phòng Trọ Tiện Nghi, Minh Bạch Điện Nước</image:title>
-      <image:caption>Hệ thống phòng trọ sạch sẽ, gác lửng, máy lạnh, an ninh 24/7 tại Phường Tân Triệu, Đồng Nai</image:caption>
-    </image:image>
-    <image:image>
       <image:loc>https://nhatrothanhtam.netlify.app/logo.png</image:loc>
-      <image:title>Logo Nhà Trọ Thanh Tâm</image:title>
+      <image:title>Nhà Trọ Thanh Tâm – Phường Tân Triều, Thành phố Đồng Nai</image:title>
+      <image:caption>Nhà Trọ Thanh Tâm tại phường Tân Triều, thành phố Đồng Nai.</image:caption>
     </image:image>
   </url>
 </urlset>

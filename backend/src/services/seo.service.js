@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { isPostgresActive, memoryStore, query } from '../config/db.js';
-import * as roomRepo from '../repositories/room.repo.js';
 import * as auditService from './audit.service.js';
 
 const SEO_SETTINGS_ACTION = 'SEO_SETTINGS';
@@ -10,19 +9,30 @@ const projectRoot = process.env.LAMBDA_TASK_ROOT || process.cwd();
 export const DEFAULT_GSC_VERIFICATION_FILE = 'googlece2476463a9f3baa.html';
 export const DEFAULT_GSC_VERIFICATION_CONTENT = 'google-site-verification: googlece2476463a9f3baa.html';
 
-export const DEFAULT_SEO_SETTINGS = {
-  siteTitle: 'Nhà Trọ Thanh Tâm - Cho Thuê Phòng Trọ Tiện Nghi, Giá Tốt & Minh Bạch',
+const LEGACY_SEO_SETTINGS = {
+  siteTitles: [
+    'Nhà Trọ Thanh Tâm - Cho Thuê Phòng Trọ',
+    'Nhà Trọ Thanh Tâm - Cho Thuê Phòng Trọ Tiện Nghi, Giá Tốt & Minh Bạch',
+  ],
   siteDescription:
     'Hệ thống phòng trọ Nhà Trọ Thanh Tâm: Cho thuê phòng trọ cao cấp, gác lửng, máy lạnh, camera an ninh 24/7, tra cứu chỉ số điện nước minh bạch bằng hình ảnh công tơ thực tế.',
   siteKeywords:
     'nhà trọ thanh tâm, thuê phòng trọ, phòng trọ giá rẻ, phòng trọ tân triệu, phòng trọ đồng nai, phòng trọ có gác lửng, phòng trọ máy lạnh, tra cứu tiền trọ',
+  businessAddress: 'Trục 16, Phường Tân Triệu',
+  businessLocality: 'Đồng Nai',
+};
+
+export const DEFAULT_SEO_SETTINGS = {
+  siteTitle: 'Nhà Trọ Thanh Tâm – Phường Tân Triều, Thành phố Đồng Nai',
+  siteDescription: 'Nhà Trọ Thanh Tâm tại phường Tân Triều, thành phố Đồng Nai.',
+  siteKeywords: 'nhà trọ thanh tâm, phường tân triều, thành phố đồng nai',
   canonicalBaseUrl: 'https://nhatrothanhtam.netlify.app',
-  ogImageUrl: 'https://nhatrothanhtam.netlify.app/og-image.png',
+  ogImageUrl: 'https://nhatrothanhtam.netlify.app/logo.png',
   logoUrl: 'https://nhatrothanhtam.netlify.app/logo.png',
   businessName: 'Nhà Trọ Thanh Tâm',
   businessPhone: '0909256680',
-  businessAddress: 'Trục 16, Phường Tân Triệu',
-  businessLocality: 'Đồng Nai',
+  businessAddress: 'Trục 16, Phường Tân Triều',
+  businessLocality: 'Thành phố Đồng Nai',
   priceRange: '800.000 đ - 3.000.000 đ',
   gscVerificationFile: DEFAULT_GSC_VERIFICATION_FILE,
   gscMetaToken: '',
@@ -46,14 +56,6 @@ const normalizeBaseUrl = (input) => {
   const cleaned = String(input).trim().replace(/\/+$/, '');
   if (!/^https?:\/\/.+/i.test(cleaned)) return fallback;
   return cleaned;
-};
-
-const normalizePhoneE164 = (phone) => {
-  const digits = String(phone || '').replace(/[^\d+]/g, '');
-  if (!digits) return '+84909256680';
-  if (digits.startsWith('+')) return digits;
-  if (digits.startsWith('0')) return `+84${digits.slice(1)}`;
-  return `+${digits}`;
 };
 
 const resolvePublicFileCandidates = (filename) => [
@@ -82,7 +84,7 @@ export const getSeoSettings = async () => {
       process.env.FRONTEND_URL || process.env.URL || DEFAULT_SEO_SETTINGS.canonicalBaseUrl
     ),
   };
-  defaults.ogImageUrl = `${defaults.canonicalBaseUrl}/og-image.png`;
+  defaults.ogImageUrl = `${defaults.canonicalBaseUrl}/logo.png`;
   defaults.logoUrl = `${defaults.canonicalBaseUrl}/logo.png`;
 
   try {
@@ -109,12 +111,27 @@ export const getSeoSettings = async () => {
     }
 
     if (saved && typeof saved === 'object') {
+      const settings = { ...defaults, ...saved };
       const baseUrl = normalizeBaseUrl(saved.canonicalBaseUrl || defaults.canonicalBaseUrl);
+      const savedTitle = String(saved.siteTitle ?? '').trim().replace(/[–—]/g, '-');
+      const savedSocialImage = String(saved.ogImageUrl ?? '').trim();
       return {
-        ...defaults,
-        ...saved,
+        ...settings,
+        siteTitle: LEGACY_SEO_SETTINGS.siteTitles.includes(savedTitle) ? defaults.siteTitle : settings.siteTitle,
+        siteDescription: saved.siteDescription === LEGACY_SEO_SETTINGS.siteDescription
+          ? defaults.siteDescription
+          : settings.siteDescription,
+        siteKeywords: saved.siteKeywords === LEGACY_SEO_SETTINGS.siteKeywords ? defaults.siteKeywords : settings.siteKeywords,
+        businessAddress: saved.businessAddress === LEGACY_SEO_SETTINGS.businessAddress
+          ? defaults.businessAddress
+          : settings.businessAddress,
+        businessLocality: saved.businessLocality === LEGACY_SEO_SETTINGS.businessLocality
+          ? defaults.businessLocality
+          : settings.businessLocality,
         canonicalBaseUrl: baseUrl,
-        ogImageUrl: saved.ogImageUrl ? String(saved.ogImageUrl).trim() : `${baseUrl}/og-image.png`,
+        ogImageUrl: savedSocialImage && savedSocialImage !== `${baseUrl}/og-image.png`
+          ? savedSocialImage
+          : `${baseUrl}/logo.png`,
         logoUrl: saved.logoUrl ? String(saved.logoUrl).trim() : `${baseUrl}/logo.png`,
         gscVerificationFile: DEFAULT_GSC_VERIFICATION_FILE,
         updatedAt: saved.updatedAt || updatedAt,
@@ -166,7 +183,7 @@ export const saveSeoSettings = async (
     siteDescription,
     siteKeywords: String(input.siteKeywords ?? current.siteKeywords).trim(),
     canonicalBaseUrl,
-    ogImageUrl: String(input.ogImageUrl ?? `${canonicalBaseUrl}/og-image.png`).trim(),
+    ogImageUrl: String(input.ogImageUrl ?? `${canonicalBaseUrl}/logo.png`).trim(),
     logoUrl: String(input.logoUrl ?? `${canonicalBaseUrl}/logo.png`).trim(),
     businessName: String(input.businessName ?? current.businessName).trim() || current.businessName,
     businessPhone: String(input.businessPhone ?? current.businessPhone).trim() || current.businessPhone,
@@ -196,6 +213,8 @@ export const saveSeoSettings = async (
 
 export const buildStructuredDataJsonLd = (settings) => {
   const baseUrl = normalizeBaseUrl(settings.canonicalBaseUrl);
+  const logoUrl = settings.logoUrl || `${baseUrl}/logo.png`;
+  const imageUrl = settings.ogImageUrl || `${baseUrl}/logo.png`;
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -203,7 +222,6 @@ export const buildStructuredDataJsonLd = (settings) => {
         '@type': 'WebSite',
         '@id': `${baseUrl}/#website`,
         name: settings.businessName,
-        alternateName: `Hệ Thống ${settings.businessName}`,
         url: `${baseUrl}/`,
       },
       {
@@ -214,18 +232,11 @@ export const buildStructuredDataJsonLd = (settings) => {
         url: `${baseUrl}/`,
         logo: {
           '@type': 'ImageObject',
-          url: settings.logoUrl || `${baseUrl}/logo.png`,
+          url: logoUrl,
           width: 512,
           height: 512,
         },
-        image: [
-          settings.ogImageUrl || `${baseUrl}/og-image.png`,
-          settings.logoUrl || `${baseUrl}/logo.png`,
-        ],
-        telephone: normalizePhoneE164(settings.businessPhone),
-        priceRange: settings.priceRange,
-        currenciesAccepted: 'VND',
-        paymentAccepted: 'Tiền mặt, Chuyển khoản ngân hàng',
+        image: [...new Set([imageUrl, logoUrl])],
         address: {
           '@type': 'PostalAddress',
           streetAddress: settings.businessAddress,
@@ -271,16 +282,13 @@ export const generateRobotsTxt = (settings) => {
 export const generateDynamicSitemapXml = async (settings) => {
   const baseUrl = normalizeBaseUrl(settings.canonicalBaseUrl);
   const today = new Date().toISOString().slice(0, 10);
-  let roomSummary = 'Phòng trọ tiện nghi, sạch sẽ, an ninh 24/7';
-  try {
-    const rooms = await roomRepo.findAll(false);
-    if (rooms.length > 0) {
-      const availableCount = rooms.filter((r) => r.status === 'available').length;
-      roomSummary = `Hiện có ${rooms.length} phòng (${availableCount} phòng trống) - ${settings.businessAddress}, ${settings.businessLocality}`;
-    }
-  } catch {
-    // Fallback summary
-  }
+  const logoUrl = settings.logoUrl || `${baseUrl}/logo.png`;
+  const imageUrl = settings.ogImageUrl || `${baseUrl}/logo.png`;
+  const extraLogo = imageUrl === logoUrl ? '' : `
+    <image:image>
+      <image:loc>${escapeXml(logoUrl)}</image:loc>
+      <image:title>${escapeXml(`Logo ${settings.businessName}`)}</image:title>
+    </image:image>`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
@@ -291,14 +299,10 @@ export const generateDynamicSitemapXml = async (settings) => {
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>${escapeXml(settings.ogImageUrl || `${baseUrl}/og-image.png`)}</image:loc>
+      <image:loc>${escapeXml(imageUrl)}</image:loc>
       <image:title>${escapeXml(settings.siteTitle)}</image:title>
-      <image:caption>${escapeXml(roomSummary)}</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>${escapeXml(settings.logoUrl || `${baseUrl}/logo.png`)}</image:loc>
-      <image:title>${escapeXml(`Logo ${settings.businessName}`)}</image:title>
-    </image:image>
+      <image:caption>${escapeXml(settings.siteDescription)}</image:caption>
+    </image:image>${extraLogo}
   </url>
 </urlset>
 `;
@@ -308,7 +312,7 @@ const isPngBuffer = (buf) =>
   Boolean(buf && buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47);
 
 export const getSeoHealthReport = async (settings) => {
-  const [gscFile, robotsFile, sitemapFile, logoFile, favicon48File, faviconIcoFile, ogImageFile] =
+  const [gscFile, robotsFile, sitemapFile, logoFile, favicon48File, faviconIcoFile] =
     await Promise.all([
       readPublicFileBytes(DEFAULT_GSC_VERIFICATION_FILE),
       readPublicFileBytes('robots.txt'),
@@ -316,7 +320,6 @@ export const getSeoHealthReport = async (settings) => {
       readPublicFileBytes('logo.png'),
       readPublicFileBytes('favicon-48x48.png'),
       readPublicFileBytes('favicon.ico'),
-      readPublicFileBytes('og-image.png'),
     ]);
 
   const gscContent = gscFile.buffer ? gscFile.buffer.toString('utf8').trim() : '';
@@ -344,11 +347,11 @@ export const getSeoHealthReport = async (settings) => {
     },
     {
       id: 'og_image',
-      label: 'Ảnh chia sẻ mạng xã hội (Open Graph 1200x630)',
-      passed: isPngBuffer(ogImageFile.buffer),
-      detail: isPngBuffer(ogImageFile.buffer)
-        ? 'Đã có ảnh /og-image.png gắn thương hiệu Nhà Trọ Thanh Tâm.'
-        : 'Chưa tìm thấy /og-image.png chuẩn PNG.',
+      label: 'Ảnh chia sẻ mạng xã hội (Open Graph)',
+      passed: isPngBuffer(logoFile.buffer),
+      detail: isPngBuffer(logoFile.buffer)
+        ? 'Đã có ảnh chia sẻ mặc định /logo.png của Nhà Trọ Thanh Tâm.'
+        : 'Chưa tìm thấy ảnh chia sẻ mặc định /logo.png chuẩn PNG.',
       weight: 10,
     },
     {
@@ -433,7 +436,7 @@ export const getAdminSeoDashboard = async () => {
       dynamicSitemapApiUrl: `${baseUrl}/api/seo/sitemap.xml`,
       robotsUrl: `${baseUrl}/robots.txt`,
       logoUrl: `${baseUrl}/logo.png`,
-      ogImageUrl: settings.ogImageUrl || `${baseUrl}/og-image.png`,
+      ogImageUrl: settings.ogImageUrl || `${baseUrl}/logo.png`,
       gscConsoleUrl: settings.gscPropertyUrl || DEFAULT_SEO_SETTINGS.gscPropertyUrl,
     },
     robotsPreview: generateRobotsTxt(settings),

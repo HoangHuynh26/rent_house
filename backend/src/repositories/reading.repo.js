@@ -45,6 +45,12 @@ export const roundDecimal = (val, places = 3) => {
   return Math.round((Number(val) + Number.EPSILON) * factor) / factor;
 };
 
+const stripReadingBinary = (row) => {
+  if (!row) return row;
+  const { image_data: _ignored, ...rest } = row;
+  return rest;
+};
+
 export const getElectricityHistory = async (roomId, limitMonths = 120) => {
   if (isPostgresActive()) {
     const res = await query(
@@ -57,7 +63,7 @@ export const getElectricityHistory = async (roomId, limitMonths = 120) => {
        LIMIT $2`,
       [roomId, limitMonths]
     );
-    return res.rows;
+    return res.rows.map(stripReadingBinary);
   }
   return memoryStore.electricity_readings
     .filter(item => item.room_id === roomId)
@@ -65,10 +71,10 @@ export const getElectricityHistory = async (roomId, limitMonths = 120) => {
     .slice(0, limitMonths)
     .map(r => {
       const img = r.meter_image_id ? memoryStore.meter_images?.find(m => m.id === r.meter_image_id) : null;
-      return {
+      return stripReadingBinary({
         ...r,
         photo_captured_at: img?.captured_at || r.created_at || new Date().toISOString()
-      };
+      });
     });
 };
 
