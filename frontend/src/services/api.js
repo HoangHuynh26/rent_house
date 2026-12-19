@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 1500;
 const TIMEOUT_MS = 15000;
+const LEGACY_RENDER_ORIGIN = /^https?:\/\/rent-house-3jm7\.onrender\.com(?=\/|$)/i;
 
 export const PRODUCTION_API_URL = 'https://nhatrothanhtam.netlify.app/api';
 
@@ -12,13 +13,14 @@ export const PRODUCTION_API_URL = 'https://nhatrothanhtam.netlify.app/api';
  */
 export function getResolvedApiBaseUrl() {
   try {
-    const customUrl = localStorage.getItem('custom_api_url');
-    if (customUrl && customUrl.trim()) {
-      return customUrl.trim().replace(/\/+$/, '');
+    const customUrl = localStorage.getItem('custom_api_url')?.trim();
+    if (customUrl && !LEGACY_RENDER_ORIGIN.test(customUrl)) {
+      return customUrl.replace(/\/+$/, '');
     }
   } catch (e) {}
 
-  const envUrl = import.meta.env.VITE_API_URL;
+  const configuredUrl = import.meta.env.VITE_API_URL;
+  const envUrl = LEGACY_RENDER_ORIGIN.test(configuredUrl || '') ? '' : configuredUrl;
   if (envUrl && envUrl.startsWith('http')) {
     return envUrl.replace(/\/+$/, '');
   }
@@ -133,10 +135,13 @@ function createCustomError(error) {
  */
 export function getFullApiUrl(path = '') {
   if (!path) return '';
-  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
-    return path;
+  // Older readings can contain an absolute meter-image URL from Render.
+  const relativePath = path.replace(LEGACY_RENDER_ORIGIN, '');
+  const mediaPath = relativePath.startsWith('/api/meter-images/') ? relativePath : path;
+  if (/^(?:https?:)?\/\//i.test(mediaPath) || mediaPath.startsWith('blob:') || mediaPath.startsWith('data:')) {
+    return mediaPath;
   }
-  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const cleanPath = mediaPath.startsWith('/') ? mediaPath : `/${mediaPath}`;
   const currentBase = getResolvedApiBaseUrl();
   if (currentBase.startsWith('http://') || currentBase.startsWith('https://')) {
     const backendOrigin = currentBase.replace(/\/api\/?$/, '');

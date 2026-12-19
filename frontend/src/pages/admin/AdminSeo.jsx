@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import BrandLogo from '../../components/BrandLogo';
-import usePageSEO, { invalidateSeoCache } from '../../utils/usePageSEO';
+import usePageSEO, { DEFAULT_SITE_SEO, invalidateSeoCache } from '../../utils/usePageSEO';
+
+const DEFAULT_CANONICAL_URL = 'https://nhatrothanhtam.netlify.app';
 
 export default function AdminSeo() {
   usePageSEO({
@@ -35,16 +37,16 @@ export default function AdminSeo() {
   const [copiedKey, setCopiedKey] = useState('');
 
   const [form, setForm] = useState({
-    siteTitle: '',
-    siteDescription: '',
-    siteKeywords: '',
-    canonicalBaseUrl: 'https://nhatrothanhtam.netlify.app',
-    ogImageUrl: '',
-    logoUrl: '',
-    businessName: 'Nhà Trọ Thanh Tâm',
+    siteTitle: DEFAULT_SITE_SEO.title,
+    siteDescription: DEFAULT_SITE_SEO.description,
+    siteKeywords: DEFAULT_SITE_SEO.keywords,
+    canonicalBaseUrl: DEFAULT_CANONICAL_URL,
+    ogImageUrl: `${DEFAULT_CANONICAL_URL}${DEFAULT_SITE_SEO.logoPath}`,
+    logoUrl: `${DEFAULT_CANONICAL_URL}${DEFAULT_SITE_SEO.logoPath}`,
+    businessName: DEFAULT_SITE_SEO.businessName,
     businessPhone: '0909256680',
-    businessAddress: 'Trục 16, Phường Tân Triệu',
-    businessLocality: 'Đồng Nai',
+    businessAddress: DEFAULT_SITE_SEO.businessAddress,
+    businessLocality: DEFAULT_SITE_SEO.businessLocality,
     priceRange: '800.000 đ - 3.000.000 đ',
     gscMetaToken: '',
   });
@@ -55,17 +57,18 @@ export default function AdminSeo() {
       const res = await api.get('/seo/admin');
       const data = res?.data || {};
       if (data.settings) {
+        const canonicalBaseUrl = data.settings.canonicalBaseUrl || DEFAULT_CANONICAL_URL;
         setForm({
-          siteTitle: data.settings.siteTitle || '',
-          siteDescription: data.settings.siteDescription || '',
-          siteKeywords: data.settings.siteKeywords || '',
-          canonicalBaseUrl: data.settings.canonicalBaseUrl || 'https://nhatrothanhtam.netlify.app',
-          ogImageUrl: data.settings.ogImageUrl || '',
-          logoUrl: data.settings.logoUrl || '',
-          businessName: data.settings.businessName || 'Nhà Trọ Thanh Tâm',
+          siteTitle: data.settings.siteTitle || DEFAULT_SITE_SEO.title,
+          siteDescription: data.settings.siteDescription || DEFAULT_SITE_SEO.description,
+          siteKeywords: data.settings.siteKeywords ?? DEFAULT_SITE_SEO.keywords,
+          canonicalBaseUrl,
+          ogImageUrl: data.settings.ogImageUrl || `${canonicalBaseUrl}${DEFAULT_SITE_SEO.logoPath}`,
+          logoUrl: data.settings.logoUrl || `${canonicalBaseUrl}${DEFAULT_SITE_SEO.logoPath}`,
+          businessName: data.settings.businessName || DEFAULT_SITE_SEO.businessName,
           businessPhone: data.settings.businessPhone || '0909256680',
-          businessAddress: data.settings.businessAddress || 'Trục 16, Phường Tân Triệu',
-          businessLocality: data.settings.businessLocality || 'Đồng Nai',
+          businessAddress: data.settings.businessAddress || DEFAULT_SITE_SEO.businessAddress,
+          businessLocality: data.settings.businessLocality || DEFAULT_SITE_SEO.businessLocality,
           priceRange: data.settings.priceRange || '800.000 đ - 3.000.000 đ',
           gscMetaToken: data.settings.gscMetaToken || '',
         });
@@ -127,7 +130,7 @@ export default function AdminSeo() {
 
   const titleLen = form.siteTitle.length;
   const descLen = form.siteDescription.length;
-  const displayDomain = (form.canonicalBaseUrl || 'https://nhatrothanhtam.netlify.app').replace(/^https?:\/\//, '');
+  const displayDomain = (form.canonicalBaseUrl || DEFAULT_CANONICAL_URL).replace(/^https?:\/\//, '');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingBottom: '48px' }}>
@@ -152,7 +155,7 @@ export default function AdminSeo() {
             </h1>
           </div>
           <p style={{ margin: 0, fontSize: '14px', color: '#cbd5e1', lineHeight: '1.55' }}>
-            Tối ưu hiển thị trên Google Tìm Kiếm (Logo PNG chuẩn Google, Open Graph, Schema.org ApartmentComplex, Sitemap XML, Robots.txt) và quản lý xác minh sở hữu trên Google Search Console.
+            Cập nhật tên và địa chỉ hiển thị trên Google Tìm Kiếm, dùng logo làm ảnh chia sẻ mặc định và quản lý xác minh trên Google Search Console.
           </p>
         </div>
 
@@ -311,10 +314,10 @@ export default function AdminSeo() {
                 <BrandLogo size={26} rounded={6} style={{ boxShadow: 'none' }} />
                 <div>
                   <div style={{ fontSize: '13px', fontWeight: '600', color: '#202124', lineHeight: 1.2 }}>
-                    {form.businessName || 'Nhà Trọ Thanh Tâm'}
+                    {form.businessName || DEFAULT_SITE_SEO.businessName}
                   </div>
                   <div style={{ fontSize: '12px', color: '#4d5156' }}>
-                    {form.canonicalBaseUrl || 'https://nhatrothanhtam.netlify.app'}
+                    {form.canonicalBaseUrl || DEFAULT_CANONICAL_URL}
                   </div>
                 </div>
               </div>
@@ -325,10 +328,10 @@ export default function AdminSeo() {
                 lineHeight: 1.35,
                 marginBottom: '6px',
               }}>
-                {form.siteTitle || 'Nhà Trọ Thanh Tâm - Cho Thuê Phòng Trọ Tiện Nghi'}
+                {form.siteTitle || DEFAULT_SITE_SEO.title}
               </div>
               <div style={{ fontSize: '13px', color: '#4d5156', lineHeight: 1.5 }}>
-                {form.siteDescription || 'Mô tả hiển thị trên Google...'}
+                {form.siteDescription || DEFAULT_SITE_SEO.description}
               </div>
             </div>
 
@@ -561,7 +564,7 @@ export default function AdminSeo() {
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-              Số điện thoại liên hệ (Schema)
+              Số điện thoại liên hệ
             </label>
             <input
               type="text"

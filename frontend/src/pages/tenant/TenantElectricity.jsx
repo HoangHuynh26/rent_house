@@ -14,7 +14,7 @@ import {
   Camera
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import api from '../../services/api';
+import api, { getFullApiUrl } from '../../services/api';
 import { formatCurrency, formatNumber, formatDateTime } from '../../utils/formatters';
 import { MeterDetailSkeleton } from '../../components/loading/LoadingComponents';
 import { useTenantRoom } from '../../contexts/TenantRoomContext';
@@ -453,7 +453,7 @@ export default function TenantElectricity() {
                   }}
                 >
                   <img
-                    src={reading.image_url}
+                    src={getFullApiUrl(reading.image_url)}
                     alt={`Đồng hồ điện Tháng ${selectedMonth}/${selectedYear}`}
                     style={{ width: '100%', height: '260px', objectFit: 'cover', display: 'block' }}
                     onError={(e) => {

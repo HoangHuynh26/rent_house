@@ -1,6 +1,16 @@
 import { useEffect } from 'react';
 import api from '../services/api';
 
+export const DEFAULT_SITE_SEO = {
+  businessName: 'Nhà Trọ Thanh Tâm',
+  title: 'Nhà Trọ Thanh Tâm – Phường Tân Triều, Thành phố Đồng Nai',
+  description: 'Nhà Trọ Thanh Tâm tại phường Tân Triều, thành phố Đồng Nai.',
+  keywords: 'nhà trọ thanh tâm, phường tân triều, thành phố đồng nai',
+  businessAddress: 'Trục 16, Phường Tân Triều',
+  businessLocality: 'Thành phố Đồng Nai',
+  logoPath: '/logo.png',
+};
+
 let cachedRemoteSeo = null;
 let pendingRemoteSeoPromise = null;
 
@@ -22,18 +32,21 @@ const applySeoTags = ({
   gscMetaToken,
   jsonLd,
 }) => {
-  const brand = businessName || 'Nhà Trọ Thanh Tâm';
+  const brand = businessName || DEFAULT_SITE_SEO.businessName;
   const fullTitle = title
     ? title.includes(brand)
       ? title
       : `${title} | ${brand}`
-    : `${brand} - Cho Thuê Phòng Trọ Tiện Nghi, Giá Tốt & Minh Bạch`;
+    : brand;
 
   document.title = fullTitle;
 
   const setMetaTag = (attribute, attributeValue, content) => {
-    if (!content) return;
     let el = document.querySelector(`meta[${attribute}="${attributeValue}"]`);
+    if (!content) {
+      el?.remove();
+      return;
+    }
     if (!el) {
       el = document.createElement('meta');
       el.setAttribute(attribute, attributeValue);
@@ -63,11 +76,18 @@ const applySeoTags = ({
   setMetaTag('property', 'og:type', ogType || 'website');
   setMetaTag('name', 'twitter:title', fullTitle);
 
-  const resolvedOgImage = ogImage || (typeof window !== 'undefined' ? `${window.location.origin}/og-image.png` : '');
-  if (resolvedOgImage) {
-    setMetaTag('property', 'og:image', resolvedOgImage);
-    setMetaTag('name', 'twitter:image', resolvedOgImage);
-  }
+  const logo = `${window.location.origin}${DEFAULT_SITE_SEO.logoPath}`;
+  const canonicalLogo = `${canonicalUrl.replace(/\/+$/, '')}${DEFAULT_SITE_SEO.logoPath}`;
+  const resolvedOgImage = ogImage || logo;
+  const usesSiteLogo = [logo, canonicalLogo, DEFAULT_SITE_SEO.logoPath].includes(resolvedOgImage);
+  setMetaTag('property', 'og:image', resolvedOgImage);
+  setMetaTag('property', 'og:image:secure_url', resolvedOgImage.startsWith('https://') ? resolvedOgImage : '');
+  setMetaTag('property', 'og:image:type', usesSiteLogo ? 'image/png' : '');
+  setMetaTag('property', 'og:image:width', usesSiteLogo ? '512' : '');
+  setMetaTag('property', 'og:image:height', usesSiteLogo ? '512' : '');
+  setMetaTag('property', 'og:image:alt', brand);
+  setMetaTag('name', 'twitter:card', usesSiteLogo ? 'summary' : 'summary_large_image');
+  setMetaTag('name', 'twitter:image', resolvedOgImage);
 
   const currentUrl = canonicalUrl || getNormalizedCurrentUrl();
   if (currentUrl) {

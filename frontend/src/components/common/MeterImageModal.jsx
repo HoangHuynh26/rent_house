@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { X, ZoomIn, RotateCcw } from 'lucide-react';
+import { getFullApiUrl } from '../../services/api';
 
 /**
  * MeterImageModal - Apple-style bounded in-frame image zoom modal.
@@ -284,7 +285,7 @@ export default function MeterImageModal({
           {/* Meter Image */}
           <img
             ref={imgRef}
-            src={imageUrl}
+            src={getFullApiUrl(imageUrl)}
             alt={alt}
             draggable={false}
             style={{

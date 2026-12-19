@@ -24,7 +24,7 @@ export default function AdminMeters() {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadedImageId, setUploadedImageId] = useState(null);
-  const [uploadedImageUrl, setUploadedImageUrl] = useState(null);
+  const uploadedImagePath = uploadedImageId ? `/api/meter-images/${uploadedImageId}/image` : null;
 
   // Camera & Flash state
   const [cameraActive, setCameraActive] = useState(false);
@@ -333,12 +333,62 @@ export default function AdminMeters() {
     setFile(null);
     setPreviewUrl(null);
     setUploadedImageId(null);
-    setUploadedImageUrl(null);
   };
 
   // ==========================================================================
-  // METER PHOTO UPLOAD (PERSISTED TO DATABASE)
+  // METER PHOTO COMPRESSION & UPLOAD (PERSISTED TO DATABASE)
   // ==========================================================================
+
+  // Compress large mobile camera photos (4MB-15MB) down to ~150KB-350KB JPEG
+  // so uploads never exceed Netlify Functions' 6MB payload limit and stay fast on 4G.
+  const compressImageFile = (inputFile, maxDim = 1400, quality = 0.82) =>
+    new Promise((resolve) => {
+      if (!inputFile || !inputFile.type?.startsWith('image/')) {
+        return resolve(inputFile);
+      }
+      // Small files (< 450KB) don't need re-encoding
+      if (inputFile.size <= 450 * 1024) {
+        return resolve(inputFile);
+      }
+      const img = new window.Image();
+      const objectUrl = URL.createObjectURL(inputFile);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        try {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const offscreen = document.createElement('canvas');
+          offscreen.width = width;
+          offscreen.height = height;
+          const ctx = offscreen.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          offscreen.toBlob(
+            (blob) => {
+              if (!blob) return resolve(inputFile);
+              const baseName = (inputFile.name || 'meter').replace(/\.[^.]+$/, '');
+              resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+            },
+            'image/jpeg',
+            quality
+          );
+        } catch {
+          resolve(inputFile);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(inputFile);
+      };
+      img.src = objectUrl;
+    });
 
   const handleUploadPhoto = async (fileToProcess) => {
     const targetFile = fileToProcess || file;
@@ -351,18 +401,15 @@ export default function AdminMeters() {
     setSuccessMsg('');
 
     try {
+      const optimizedFile = await compressImageFile(targetFile);
       const formData = new FormData();
-      formData.append('meter', targetFile);
+      formData.append('meter', optimizedFile);
       formData.append('room_id', selectedRoomId);
       formData.append('reading_type', readingType);
 
-      const uploadRes = await api.post('/meter-images/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      const uploadRes = await api.post('/meter-images/upload', formData);
 
-      const responseData = uploadRes.data;
-      setUploadedImageId(responseData.id);
-      setUploadedImageUrl(getFullApiUrl(responseData.image_url || `/api/meter-images/${responseData.id}/image`));
+      setUploadedImageId(uploadRes.data.id);
     } catch (err) {
       console.error('[Upload Photo Error]:', err);
       alert(err.message || 'Lỗi khi tải ảnh đồng hồ.');
@@ -379,6 +426,7 @@ export default function AdminMeters() {
       stopCamera();
       handleUploadPhoto(selected);
     }
+    e.target.value = '';
   };
 
   // ==========================================================================
@@ -407,8 +455,6 @@ export default function AdminMeters() {
 
     setSubmitting(true);
     try {
-      const persistentImageUrl = uploadedImageUrl || (uploadedImageId ? `/api/meter-images/${uploadedImageId}/image` : null);
-
       const payload = {
         room_id: selectedRoomId,
         tenant_id: selectedRoom?.current_tenant_id || null,
@@ -418,7 +464,7 @@ export default function AdminMeters() {
         previous_value: prevNum,
         current_value: currNum,
         unit_price: activeUnitPrice,
-        image_url: persistentImageUrl,
+        image_url: uploadedImagePath,
         is_meter_reset: effectiveIsReset
       };
 
@@ -437,14 +483,13 @@ export default function AdminMeters() {
         is_meter_reset: effectiveIsReset
       });
 
-      const imageNote = persistentImageUrl ? 'kèm ảnh đồng hồ' : '(Chưa có ảnh - có thể bổ sung sau)';
+      const imageNote = uploadedImagePath ? 'kèm ảnh đồng hồ' : '(Chưa có ảnh - có thể bổ sung sau)';
       setSuccessMsg(`Đã lưu và phê duyệt chỉ số ${readingType === 'electricity' ? 'Điện' : 'Nước'} kỳ Tháng ${month}/${year} thành công ${imageNote}!`);
 
       // Reset photo state for next reading
       setFile(null);
       setPreviewUrl(null);
       setUploadedImageId(null);
-      setUploadedImageUrl(null);
       fetchHistory();
     } catch (err) {
       alert(err.message || 'Lỗi lưu chỉ số.');
@@ -470,6 +515,7 @@ export default function AdminMeters() {
       setAttachFile(selected);
       setAttachPreviewUrl(URL.createObjectURL(selected));
     }
+    e.target.value = '';
   };
 
   const submitAttachImage = async () => {
@@ -480,15 +526,14 @@ export default function AdminMeters() {
 
     setAttaching(true);
     try {
+      const optimizedFile = await compressImageFile(attachFile);
       const formData = new FormData();
-      formData.append('meter', attachFile);
+      formData.append('meter', optimizedFile);
       formData.append('room_id', targetReading.room_id);
       formData.append('reading_type', readingType);
       formData.append('reading_id', targetReading.id);
 
-      await api.post('/meter-images/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      await api.post('/meter-images/upload', formData);
 
       setSuccessMsg('Đã bổ sung ảnh vào kỳ đo thành công!');
       setAttachModalOpen(false);
@@ -1259,7 +1304,7 @@ export default function AdminMeters() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {/* Captured / Uploaded Photo Review */}
-            {previewUrl || uploadedImageUrl ? (
+            {previewUrl || uploadedImagePath ? (
               <div style={{
                 background: '#0f172a',
                 borderRadius: '14px',
@@ -1268,7 +1313,7 @@ export default function AdminMeters() {
                 border: '1px solid #334155'
               }}>
                 <img
-                  src={previewUrl || uploadedImageUrl}
+                  src={previewUrl || getFullApiUrl(uploadedImagePath)}
                   alt="Ảnh đồng hồ vừa chụp"
                   style={{ maxHeight: '260px', maxWidth: '100%', borderRadius: '10px', objectFit: 'contain', margin: '0 auto' }}
                 />

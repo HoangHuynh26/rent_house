@@ -23,7 +23,7 @@ import {
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { formatCurrency } from '../utils/formatters';
-import usePageSEO from '../utils/usePageSEO';
+import usePageSEO, { DEFAULT_SITE_SEO } from '../utils/usePageSEO';
 import BrandLogo from '../components/BrandLogo';
 
 const roomImageMap = {
@@ -114,9 +114,9 @@ export default function LandingPage() {
   const navigate = useNavigate();
 
   usePageSEO({
-    title: 'Cho Thuê Phòng Trọ Tiện Nghi, Giá Tốt & Minh Bạch',
-    description: 'Hệ thống phòng trọ Nhà Trọ Thanh Tâm: Cho thuê phòng trọ cao cấp, gác lửng, máy lạnh, camera an ninh 24/7, tra cứu chỉ số điện nước minh bạch bằng hình ảnh công tơ thực tế.',
-    keywords: 'nhà trọ thanh tâm, thuê phòng trọ, phòng trọ giá rẻ, phòng trọ tân triệu, phòng trọ đồng nai, phòng trọ có gác lửng, phòng trọ máy lạnh, tra cứu tiền trọ',
+    title: DEFAULT_SITE_SEO.title,
+    description: DEFAULT_SITE_SEO.description,
+    keywords: DEFAULT_SITE_SEO.keywords,
     useRemoteConfig: true
   });
 
@@ -250,7 +250,7 @@ export default function LandingPage() {
       </nav>
 
       {/* 3. ROOMS CATALOG SECTION (#rooms) */}
-      <section id="rooms" className="landing-section">
+      <section id="rooms" className="landing-section" data-nosnippet="">
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
           <div style={{
             display: 'inline-flex',
@@ -274,7 +274,7 @@ export default function LandingPage() {
             letterSpacing: '-0.4px',
             marginBottom: '6px'
           }}>
-            Khám Phá Phòng Trọ Tiện Nghi
+            {DEFAULT_SITE_SEO.businessName}
           </h1>
           <p style={{
             fontSize: 'clamp(12px, 2.5vw, 14px)',
@@ -601,7 +601,7 @@ export default function LandingPage() {
 
 
       {/* 5. TRANSPARENT PRICING & RULES (#rules) */}
-      <section id="rules" className="landing-section">
+      <section id="rules" className="landing-section" data-nosnippet="">
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <div style={{
             display: 'inline-flex',
@@ -654,7 +654,7 @@ export default function LandingPage() {
       </section>
 
       {/* 5.1 HƯỚNG DẪN TRA CỨU GIÁ PHÒNG & HÓA ĐƠN CHI TIẾT (#guide) */}
-      <section id="guide" className="landing-section">
+      <section id="guide" className="landing-section" data-nosnippet="">
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
           <div style={{
             display: 'inline-flex',
@@ -898,7 +898,7 @@ export default function LandingPage() {
               <div style={{ fontSize: '18px', fontWeight: '900' }}>NHÀ TRỌ THANH TÂM</div>
             </div>
             <p style={{ fontSize: '13px', color: '#94a3b8', lineHeight: '1.6', maxWidth: '380px' }}>
-              Hệ thống phòng trọ cho thuê uy tín, văn minh và tiện nghi. Ứng dụng công nghệ quản lý điện nước minh bạch và hợp đồng số hàng đầu.
+              <span data-nosnippet="">Hệ thống phòng trọ cho thuê uy tín, văn minh và tiện nghi. Ứng dụng công nghệ quản lý điện nước minh bạch và hợp đồng số hàng đầu.</span>
             </p>
           </div>
 
