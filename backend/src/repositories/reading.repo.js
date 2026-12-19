@@ -16,7 +16,7 @@ export const findElectricityByRoomAndPeriod = async (roomId, month, year) => {
        WHERE er.room_id = $1 AND er.reading_month = $2 AND er.reading_year = $3`,
       [roomId, month, year]
     );
-    return res.rows[0] || null;
+    return stripReadingBinary(res.rows[0] || null);
   }
   const r = memoryStore.electricity_readings.find(
     item => item.room_id === roomId && item.reading_month === Number(month) && item.reading_year === Number(year)
@@ -24,11 +24,11 @@ export const findElectricityByRoomAndPeriod = async (roomId, month, year) => {
   if (!r) return null;
   const rm = memoryStore.rooms.find(room => room.id === r.room_id);
   const img = r.meter_image_id ? memoryStore.meter_images?.find(m => m.id === r.meter_image_id) : null;
-  return {
+  return stripReadingBinary({
     ...r,
     room_number: rm ? rm.room_number : null,
     photo_captured_at: img?.captured_at || r.created_at || new Date().toISOString()
-  };
+  });
 };
 
 // Helper functions for clean decimal parsing and precision rounding
@@ -245,7 +245,7 @@ export const findWaterByRoomAndPeriod = async (roomId, month, year) => {
        WHERE wr.room_id = $1 AND wr.reading_month = $2 AND wr.reading_year = $3`,
       [roomId, month, year]
     );
-    return res.rows[0] || null;
+    return stripReadingBinary(res.rows[0] || null);
   }
   const r = memoryStore.water_readings.find(
     item => item.room_id === roomId && item.reading_month === Number(month) && item.reading_year === Number(year)
@@ -253,11 +253,11 @@ export const findWaterByRoomAndPeriod = async (roomId, month, year) => {
   if (!r) return null;
   const rm = memoryStore.rooms.find(room => room.id === r.room_id);
   const img = r.meter_image_id ? memoryStore.meter_images?.find(m => m.id === r.meter_image_id) : null;
-  return {
+  return stripReadingBinary({
     ...r,
     room_number: rm ? rm.room_number : null,
     photo_captured_at: img?.captured_at || r.created_at || new Date().toISOString()
-  };
+  });
 };
 
 export const getMasterRoom = async () => {
@@ -411,7 +411,7 @@ export const getWaterHistory = async (roomId, limitMonths = 120) => {
        LIMIT $2`,
       [roomId, limitMonths]
     );
-    rows = res.rows;
+    rows = res.rows.map(stripReadingBinary);
   } else {
     rows = memoryStore.water_readings
       .filter(item => item.room_id === roomId)
@@ -419,10 +419,10 @@ export const getWaterHistory = async (roomId, limitMonths = 120) => {
       .slice(0, limitMonths)
       .map(r => {
         const img = r.meter_image_id ? memoryStore.meter_images?.find(m => m.id === r.meter_image_id) : null;
-        return {
+        return stripReadingBinary({
           ...r,
           photo_captured_at: img?.captured_at || r.created_at || new Date().toISOString()
-        };
+        });
       });
   }
 

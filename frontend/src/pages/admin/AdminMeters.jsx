@@ -59,6 +59,7 @@ export default function AdminMeters() {
   const galleryInputRef = useRef(null);
   const attachNativeCameraRef = useRef(null);
   const attachGalleryInputRef = useRef(null);
+  const historyFetchSeqRef = useRef(0);
 
   useEffect(() => {
     fetchRooms();
@@ -166,9 +167,15 @@ export default function AdminMeters() {
   }, [month, year, readingType, selectedRoomId]);
 
   const fetchHistory = async () => {
+    const reqSeq = ++historyFetchSeqRef.current;
+    // Clear previous room/type readings immediately so stale Room 1 data never lingers
+    setRecentReadings([]);
+    setOfficialValue('');
+    setIsMeterReset(false);
     try {
       const endpoint = readingType === 'electricity' ? '/readings/electricity/history' : '/readings/water/history';
       const res = await api.get(`${endpoint}?roomId=${selectedRoomId}`);
+      if (reqSeq !== historyFetchSeqRef.current) return;
       const history = res.data || [];
       setRecentReadings(history);
       updatePreviousValueForPeriod(history, month, year);
@@ -176,7 +183,10 @@ export default function AdminMeters() {
         fetchMasterBreakdown(month, year);
       }
     } catch (e) {
+      if (reqSeq !== historyFetchSeqRef.current) return;
       console.error(e);
+      setRecentReadings([]);
+      updatePreviousValueForPeriod([], month, year);
     }
   };
 
